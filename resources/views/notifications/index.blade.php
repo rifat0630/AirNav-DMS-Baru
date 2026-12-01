@@ -189,7 +189,6 @@
 
             <div class="airnav-notification-list">
 
-
                 @forelse($notifications as $notification)
 
 

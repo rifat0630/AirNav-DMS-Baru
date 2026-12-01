@@ -44,13 +44,13 @@ class AppServiceProvider extends ServiceProvider
             ->count();
 
 
-            $view->with([
+           $view->with([
 
-                'notifications'=>$notifications,
+    'headerNotifications' => $notifications,
 
-                'notificationCount'=>$notificationCount
+    'notificationCount' => $notificationCount
 
-            ]);
+]);
 
 
         }

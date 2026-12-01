@@ -21,7 +21,7 @@ class NotificationController extends Controller
 
         $notifications = Notification::latest()
             ->get();
-
+ 
 
         return view(
             'notifications.index',
