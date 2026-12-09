@@ -221,63 +221,61 @@ class ManagerTeknikDashboardController extends Controller
         return redirect()->back()->with('success', 'Instruksi kerja berhasil dihapus.');
     }
 
-    // 5. ARSIP DOKUMEN & CRUD
     public function arsipDokumen(Request $request)
-    {
-        $query = Document::query();
+{
+    $query = Document::query();
 
-        if ($request->filled('category')) {
-            $cat = $request->category;
-            $query->where(function($q) use ($cat) {
-                $q->where('kategori', $cat)
-                  ->orWhere('category_id', $cat);
-            });
-        }
-
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function($q) use ($search) {
-                $q->where('nama', 'like', "%{$search}%")
-                  ->orWhere('judul', 'like', "%{$search}%")
-                  ->orWhere('peralatan', 'like', "%{$search}%")
-                  ->orWhere('kategori', 'like', "%{$search}%");
-            });
-        }
-
-        $documents = $query->latest()->paginate(15);
-        $categories = class_exists(Category::class) 
-            ? Category::orderBy('name', 'asc')->get() 
-            : collect();
-
-        return view('manager-teknik.arsip', compact('documents', 'categories'));
+    // Filter berdasarkan kategori
+    if ($request->filled('category_id')) {
+        $query->where('category_id', $request->category_id);
     }
 
-    public function storeDocument(Request $request)
-    {
-        $request->validate([
-            'nama' => 'required|string|max:255',
-            'nomor_izin' => 'nullable|string|max:255',
-            'tanggal_dokumen' => 'required|date',
-            'kategori' => 'required|string|max:255',
-            'file' => 'required|file|mimes:pdf,doc,docx,xls,xlsx|max:20480',
-        ]);
+    // Pencarian berdasarkan judul atau nomor dokumen
+    if ($request->filled('search')) {
+        $search = $request->search;
 
-        $filePath = $request->file('file')->store('documents', 'public');
-
-        Document::create([
-            'nama' => $request->nama,
-            'judul' => $request->nama,
-            'nomor_izin' => $request->nomor_izin,
-            'no_izin' => $request->nomor_izin,
-            'tanggal_dokumen' => $request->tanggal_dokumen,
-            'tanggal' => $request->tanggal_dokumen,
-            'kategori' => $request->kategori,
-            'file_path' => $filePath,
-            'file' => $filePath,
-        ]);
-
-        return redirect()->back()->with('success', 'Dokumen baru berhasil diunggah!');
+        $query->where(function ($q) use ($search) {
+            $q->where('title', 'like', "%{$search}%")
+              ->orWhere('document_number', 'like', "%{$search}%");
+        });
     }
+
+    $documents = $query->latest()
+        ->paginate(15)
+        ->withQueryString();
+
+    $categories = class_exists(Category::class)
+        ? Category::orderBy('name', 'asc')->get()
+        : collect();
+
+    return view('manager-teknik.arsip', compact('documents', 'categories'));
+}
+
+   public function storeDocument(Request $request)
+{
+    $request->validate([
+        'title' => 'required|string|max:255',
+        'document_number' => 'required|string|max:255',
+        'category_id' => 'required|exists:categories,id',
+        'tanggal_berlaku' => 'required|string|max:255',
+        'file' => 'required|file|mimes:pdf,doc,docx|max:20480',
+    ]);
+
+    $filePath = $request->file('file')->store('documents', 'public');
+
+ Document::create([
+    'title' => $request->title,
+    'document_number' => $request->document_number,
+    'category_id' => $request->category_id,
+    'tanggal_berlaku' => $request->tanggal_berlaku,
+    'file_path' => $filePath,
+    'file_name' => $request->file('file')->getClientOriginalName(),
+    'file_type' => $request->file('file')->getMimeType(),
+    'file_size' => $request->file('file')->getSize(),
+    'user_id' => auth()->id(),
+]);
+    return redirect()->back()->with('success', 'Dokumen baru berhasil diunggah!');
+}
 
     public function updateDocument(Request $request, $id)
     {
