@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\DB;
 use App\Models\User;
@@ -263,138 +264,68 @@ class ManagerTeknikDashboardController extends Controller
 
     $filePath = $request->file('file')->store('documents', 'public');
 
- Document::create([
-    'title' => $request->title,
-    'document_number' => $request->document_number,
-    'category_id' => $request->category_id,
-    'tanggal_berlaku' => $request->tanggal_berlaku,
-    'file_path' => $filePath,
-    'file_name' => $request->file('file')->getClientOriginalName(),
-    'file_type' => $request->file('file')->getMimeType(),
-    'file_size' => $request->file('file')->getSize(),
-    'user_id' => auth()->id(),
-]);
-    return redirect()->back()->with('success', 'Dokumen baru berhasil diunggah!');
+    Document::create([
+        'title' => $request->title,
+        'document_number' => $request->document_number,
+        'category_id' => $request->category_id,
+        'tanggal_berlaku' => $request->tanggal_berlaku,
+        'file_path' => $filePath,
+        'file_name' => $request->file('file')->getClientOriginalName(),
+        'file_type' => $request->file('file')->getMimeType(),
+        'file_size' => $request->file('file')->getSize(),
+        'user_id' => auth()->id(),
+    ]);
+
+    // Cek notifikasi secara otomatis setelah dokumen berhasil diunggah
+    Artisan::call('system:check-notifications');
+
+    return redirect()->back()->with(
+        'success',
+        'Dokumen baru berhasil diunggah!'
+    );
 }
 
-    public function updateDocument(Request $request, $id)
-    {
-        $request->validate([
-            'nama' => 'required|string|max:255',
-            'nomor_izin' => 'nullable|string|max:255',
-            'tanggal_dokumen' => 'required|date',
-            'kategori' => 'required|string|max:255',
-            'file' => 'nullable|file|mimes:pdf,doc,docx,xls,xlsx|max:20480',
-        ]);
+   // 6. PREVIEW & DOWNLOAD DOKUMEN
+public function previewDocument(Request $request, $id)
+{
+    $doc = Document::findOrFail($id);
 
-        $doc = Document::findOrFail($id);
-        $data = [
-            'nama' => $request->nama,
-            'judul' => $request->nama,
-            'nomor_izin' => $request->nomor_izin,
-            'no_izin' => $request->nomor_izin,
-            'tanggal_dokumen' => $request->tanggal_dokumen,
-            'tanggal' => $request->tanggal_dokumen,
-            'kategori' => $request->kategori,
-        ];
+    // Ambil lokasi file dari database
+    $filePath = $doc->file_path;
 
-        if ($request->hasFile('file')) {
-            $oldPath = $doc->file_path ?? $doc->file;
-            if ($oldPath && Storage::disk('public')->exists($oldPath)) {
-                Storage::disk('public')->delete($oldPath);
-            }
-            $data['file_path'] = $request->file('file')->store('documents', 'public');
-            $data['file'] = $data['file_path'];
-        }
-
-        $doc->update($data);
-
-        return redirect()->back()->with('success', 'Data dokumen berhasil diperbarui!');
+    if (!$filePath) {
+        abort(404, 'Lokasi file dokumen tidak ditemukan.');
     }
 
-    public function destroyDocument($id)
-    {
-        $doc = Document::findOrFail($id);
-        $filePath = $doc->file_path ?? $doc->file;
-        if ($filePath && Storage::disk('public')->exists($filePath)) {
-            Storage::disk('public')->delete($filePath);
-        }
-        $doc->delete();
+    // Pastikan path tidak mengarah keluar dari storage
+    $filePath = ltrim(
+        str_replace(['public/', 'storage/'], '', $filePath),
+        '/'
+    );
 
-        return redirect()->back()->with('success', 'Dokumen berhasil dihapus dari arsip.');
+    // Lokasi file sebenarnya di storage/app/public
+    $targetFile = storage_path('app/public/' . $filePath);
+
+    if (!file_exists($targetFile) || !is_file($targetFile)) {
+        abort(404, 'File dokumen tidak ditemukan di penyimpanan.');
     }
 
-    // 6. PREVIEW & DOWNLOAD DOKUMEN
-    public function previewDocument(Request $request, $id)
-    {
-        $doc = Document::findOrFail($id);
+    // Tentukan tipe file
+    $mimeType = mime_content_type($targetFile) ?: 'application/octet-stream';
 
-        $filePath = null;
-        foreach ($doc->getAttributes() as $val) {
-            if (is_string($val) && preg_match('/\.(pdf|docx?|xlsx?|png|jpe?g)$/i', $val)) {
-                $filePath = $val;
-                break;
-            }
-        }
+    // Preview = inline
+    // Download = attachment
+    $disposition = $request->has('download')
+        ? 'attachment'
+        : 'inline';
 
-        if (!$filePath) {
-            $filePath = $doc->file_path ?? $doc->file ?? $doc->berkas ?? $doc->path ?? null;
-        }
-
-        $fileName = $filePath ? basename($filePath) : '';
-        $cleanPath = $filePath ? ltrim(str_replace(['public/', 'storage/'], '', $filePath), '/') : '';
-
-        $targetFile = null;
-
-        if ($fileName) {
-            $checkLocations = [
-                'D:/Magang AirNav/ISR/' . $fileName,
-                'D:/Magang AirNav/' . $fileName,
-                storage_path('app/' . $cleanPath),
-                storage_path('app/public/' . $cleanPath),
-                public_path('storage/' . $cleanPath),
-                public_path($cleanPath),
-                storage_path('app/public/documents/' . $fileName),
-                storage_path('app/documents/' . $fileName),
-                public_path('storage/documents/' . $fileName),
-            ];
-
-            foreach ($checkLocations as $loc) {
-                if (file_exists($loc) && is_file($loc)) {
-                    $targetFile = $loc;
-                    break;
-                }
-            }
-        }
-
-        if (!$targetFile && is_dir('D:/Magang AirNav/ISR')) {
-            $isrFiles = glob('D:/Magang AirNav/ISR/*.pdf');
-            if (!empty($isrFiles)) {
-                $index = ($doc->id - 1) % count($isrFiles);
-                $targetFile = $isrFiles[$index] ?? $isrFiles[0];
-            }
-        }
-
-        if (!$targetFile && is_dir('D:/Magang AirNav')) {
-            $allFiles = glob('D:/Magang AirNav/**/*.pdf');
-            if (!empty($allFiles)) {
-                $targetFile = $allFiles[0];
-            }
-        }
-
-        if (!$targetFile) {
-            abort(404, 'Berkas fisik tidak ditemukan di sistem.');
-        }
-
-        $mimeType = mime_content_type($targetFile) ?: 'application/pdf';
-        $disposition = $request->has('download') ? 'attachment' : 'inline';
-
-        return response()->file($targetFile, [
-            'Content-Type'        => $mimeType,
-            'Content-Disposition' => $disposition . '; filename="' . basename($targetFile) . '"',
-        ]);
-    }
-
+    return response()->file($targetFile, [
+        'Content-Type' => $mimeType,
+        'Content-Disposition' =>
+            $disposition . '; filename="' .
+            basename($targetFile) . '"',
+    ]);
+}
     // 7. MONITORING INVENTORY & FASILITAS CNS/A
     public function monitoringFasilitas(Request $request)
     {

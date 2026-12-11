@@ -34,18 +34,34 @@ class CheckSystemNotifications extends Command
             |--------------------------------------------------------------------------
             */
 
-            if (empty($document->expired_at)) {
-                continue;
-            }
+          $expiredDate = null;
 
-            try {
+if (!empty($document->expired_at)) {
+    $expiredDate = Carbon::parse($document->expired_at);
+} elseif (!empty($document->tanggal_berlaku)) {
 
-                $expiredDate = Carbon::parse($document->expired_at);
+    $parts = preg_split(
+        '/\s+s\/d\s+/i',
+        $document->tanggal_berlaku
+    );
 
-                $days = now()->startOfDay()->diffInDays(
-                    $expiredDate->startOfDay(),
-                    false
-                );
+    $endDate = trim(end($parts));
+
+    if (!empty($endDate)) {
+        $expiredDate = Carbon::parse($endDate);
+    }
+}
+
+if (!$expiredDate) {
+    continue;
+}
+
+try {
+
+    $days = now()->startOfDay()->diffInDays(
+        $expiredDate->startOfDay(),
+        false
+    );
 
                 /*
                 |--------------------------------------------------------------------------
