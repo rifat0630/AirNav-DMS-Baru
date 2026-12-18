@@ -17,7 +17,7 @@ AirNav DMS (Document Management System) adalah aplikasi berbasis Laravel yang di
 - Role Management
   - Admin
   - Teknisi
-  - Pegawai
+  - Manager Teknik
 - Activity Log
 - Integrasi Google Drive API
 - Penyimpanan file lokal dan Google Drive
@@ -156,12 +156,14 @@ http://127.0.0.1:8000/google/auth
 - Upload Dokumen
 - Download Dokumen
 
-### Pegawai
+### Manager Teknik
 
 - Tambah Dokumen
 - Edit Dokumen
 - Upload Dokumen
 - Download Dokumen
+- Tambah Perintah untuk Teknisi dan Admin
+- Bisa melihat dan melakukan aktivitas seluruhnya
 
 ---
 
@@ -215,9 +217,9 @@ storage/app/google/token.json
 
 -**An Nisa Putri Cendana**
 -**Syfa Aulia Darul Mutmainnah**
--**Muhammad Rifat Alhadi**
+-**Muhammad Rif'at Alhadi**
 
-Program Studi Teknologi Informasi
+Program Studi Teknologi Informasi Angkatan 2023
 
 ---
 
